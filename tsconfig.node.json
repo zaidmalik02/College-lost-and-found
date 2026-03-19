@@ -1,0 +1,136 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export interface Database {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string
+          email: string
+          full_name: string
+          is_admin: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id: string
+          email: string
+          full_name: string
+          is_admin?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          email?: string
+          full_name?: string
+          is_admin?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      categories: {
+        Row: {
+          id: string
+          name: string
+          icon: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          icon: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          icon?: string
+          created_at?: string
+        }
+      }
+      items: {
+        Row: {
+          id: string
+          user_id: string
+          type: 'lost' | 'found'
+          title: string
+          description: string
+          category_id: string | null
+          location: string
+          date: string
+          image_url: string | null
+          status: 'active' | 'resolved' | 'archived'
+          is_approved: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          type: 'lost' | 'found'
+          title: string
+          description: string
+          category_id?: string | null
+          location: string
+          date: string
+          image_url?: string | null
+          status?: 'active' | 'resolved' | 'archived'
+          is_approved?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          type?: 'lost' | 'found'
+          title?: string
+          description?: string
+          category_id?: string | null
+          location?: string
+          date?: string
+          image_url?: string | null
+          status?: 'active' | 'resolved' | 'archived'
+          is_approved?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+      }
+      messages: {
+        Row: {
+          id: string
+          item_id: string
+          sender_id: string
+          receiver_id: string
+          content: string
+          is_read: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          item_id: string
+          sender_id: string
+          receiver_id: string
+          content: string
+          is_read?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          item_id?: string
+          sender_id?: string
+          receiver_id?: string
+          content?: string
+          is_read?: boolean
+          created_at?: string
+        }
+      }
+    }
+  }
+}

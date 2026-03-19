@@ -1,0 +1,295 @@
+import { useEffect, useState } from 'react';
+import { Package, MessageCircle } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
+import ItemCard from '../components/ItemCard';
+
+interface DashboardProps {
+  onNavigate: (page: string, itemId?: string) => void;
+}
+
+interface Item {
+  id: string;
+  type: 'lost' | 'found';
+  title: string;
+  description: string;
+  location: string;
+  date: string;
+  image_url: string | null;
+  status: string;
+  category?: {
+    name: string;
+    icon: string;
+  };
+}
+
+interface Message {
+  id: string;
+  item_id: string;
+  content: string;
+  created_at: string;
+  is_read: boolean;
+  sender: {
+    full_name: string;
+  };
+  item: {
+    title: string;
+  };
+}
+
+export default function Dashboard({ onNavigate }: DashboardProps) {
+  const { user } = useAuth();
+  const [items, setItems] = useState<Item[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'items' | 'messages'>('items');
+
+  useEffect(() => {
+    if (user) {
+      loadItems();
+      loadMessages();
+    }
+  }, [user]);
+
+  const loadItems = async () => {
+    if (!user) return;
+
+    const { data, error } = await supabase
+      .from('items')
+      .select(`
+        *,
+        category:categories(name, icon)
+      `)
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      console.error('Error loading items:', error);
+    } else if (data) {
+      setItems(data as Item[]);
+    }
+    setLoading(false);
+  };
+
+  const loadMessages = async () => {
+    if (!user) return;
+
+    const { data } = await supabase
+      .from('messages')
+      .select(`
+        *,
+        sender:profiles!messages_sender_id_fkey(full_name),
+        item:items(title)
+      `)
+      .eq('receiver_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(20);
+
+    if (data) {
+      setMessages(data as Message[]);
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="bg-white p-8 rounded-lg shadow-md text-center">
+          <h2 className="text-2xl font-bold mb-4">Sign In Required</h2>
+          <p className="text-gray-600 mb-6">
+            Please sign in to access your dashboard.
+          </p>
+          <button
+            onClick={() => onNavigate('landing')}
+            className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            Go to Home
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  const activeItems = items.filter((item) => item.status === 'active');
+  const resolvedItems = items.filter((item) => item.status === 'resolved');
+  const archivedItems = items.filter((item) => item.status === 'archived');
+  const unreadMessages = messages.filter((msg) => !msg.is_read);
+
+  return (
+    <div className="min-h-screen bg-gray-50 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <h1 className="text-3xl font-bold text-gray-900 mb-8">My Dashboard</h1>
+
+        <div className="grid md:grid-cols-4 gap-6 mb-8">
+          <div className="bg-white p-6 rounded-lg shadow-md">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Active Items</p>
+                <p className="text-3xl font-bold text-blue-600">{activeItems.length}</p>
+              </div>
+              <Package className="w-12 h-12 text-blue-600" />
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-lg shadow-md">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Resolved</p>
+                <p className="text-3xl font-bold text-green-600">{resolvedItems.length}</p>
+              </div>
+              <Package className="w-12 h-12 text-green-600" />
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-lg shadow-md">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Archived</p>
+                <p className="text-3xl font-bold text-gray-600">{archivedItems.length}</p>
+              </div>
+              <Package className="w-12 h-12 text-gray-600" />
+            </div>
+          </div>
+
+          <div className="bg-white p-6 rounded-lg shadow-md">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-600">Unread Messages</p>
+                <p className="text-3xl font-bold text-orange-600">{unreadMessages.length}</p>
+              </div>
+              <MessageCircle className="w-12 h-12 text-orange-600" />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-md">
+          <div className="border-b">
+            <div className="flex">
+              <button
+                onClick={() => setActiveTab('items')}
+                className={`flex-1 px-6 py-4 font-medium ${
+                  activeTab === 'items'
+                    ? 'border-b-2 border-blue-600 text-blue-600'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                My Items ({items.length})
+              </button>
+              <button
+                onClick={() => setActiveTab('messages')}
+                className={`flex-1 px-6 py-4 font-medium ${
+                  activeTab === 'messages'
+                    ? 'border-b-2 border-blue-600 text-blue-600'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                Messages ({messages.length})
+              </button>
+            </div>
+          </div>
+
+          <div className="p-6">
+            {activeTab === 'items' ? (
+              items.length === 0 ? (
+                <div className="text-center py-12">
+                  <Package className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                  <p className="text-gray-600 text-lg mb-4">No items posted yet</p>
+                  <button
+                    onClick={() => onNavigate('post')}
+                    className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                  >
+                    Post Your First Item
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-8">
+                  {activeItems.length > 0 && (
+                    <div>
+                      <h3 className="text-xl font-semibold mb-4">Active Items</h3>
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {activeItems.map((item) => (
+                          <ItemCard
+                            key={item.id}
+                            item={item}
+                            onClick={() => onNavigate('item', item.id)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {resolvedItems.length > 0 && (
+                    <div>
+                      <h3 className="text-xl font-semibold mb-4">Resolved Items</h3>
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {resolvedItems.map((item) => (
+                          <ItemCard
+                            key={item.id}
+                            item={item}
+                            onClick={() => onNavigate('item', item.id)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {archivedItems.length > 0 && (
+                    <div>
+                      <h3 className="text-xl font-semibold mb-4">Archived Items</h3>
+                      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                        {archivedItems.map((item) => (
+                          <ItemCard
+                            key={item.id}
+                            item={item}
+                            onClick={() => onNavigate('item', item.id)}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            ) : messages.length === 0 ? (
+              <div className="text-center py-12">
+                <MessageCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-600 text-lg">No messages yet</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    onClick={() => onNavigate('item', message.item_id)}
+                    className={`p-4 rounded-lg cursor-pointer hover:bg-gray-50 ${
+                      !message.is_read ? 'bg-blue-50 border-l-4 border-blue-600' : 'bg-white border-l-4 border-transparent'
+                    }`}
+                  >
+                    <div className="flex justify-between items-start mb-2">
+                      <p className="font-medium text-gray-900">
+                        {message.sender.full_name}
+                      </p>
+                      <p className="text-sm text-gray-500">
+                        {new Date(message.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <p className="text-sm text-gray-600 mb-1">
+                      Re: {message.item.title}
+                    </p>
+                    <p className="text-gray-700">{message.content}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
